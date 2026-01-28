@@ -1,98 +1,174 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect, useState } from "react";
+import {
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import MovieList from "@/components/MovieList";
+import HeroCarousel from "@/components/HeroCarousel";
+import TrendingMovies from "@/components/TrendingMovies";
 
-export default function HomeScreen() {
+import {
+  fetchTrendingMovies,
+  fetchPopularMovies,
+} from "@/lib/tmdb";
+
+export default function Home() {
+  const router = useRouter();
+
+  const [latest, setLatest] = useState<any[]>([]);
+  const [popular, setPopular] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadMovies = async () => {
+      try {
+        const latestRes = await fetchTrendingMovies(1);
+        const popularRes = await fetchPopularMovies(1);
+
+        setLatest(latestRes?.results ?? []);
+        setPopular(popularRes?.results ?? []);
+      } catch (err) {
+        console.log("Error loading movies:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadMovies();
+  }, []);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView className="flex-1 bg-black">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 120 }}
+      >
+        {/* HEADER */}
+        <View className="px-5 mt-2 flex-row items-center justify-between">
+          <Text className="text-white text-3xl font-bold">
+            What do you want to watch?
+          </Text>
+          <Ionicons
+            name="notifications-outline"
+            size={26}
+            color="white"
+          />
+        </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/* SEARCH BAR */}
+        <View className="mx-5 mt-5 flex-row items-center bg-neutral-800 rounded-full px-5 py-4">
+          <Ionicons name="search" size={20} color="#9ca3af" />
+          <TextInput
+            placeholder="Search movies"
+            placeholderTextColor="#9ca3af"
+            className="ml-4 flex-1 text-white text-base"
+            onFocus={() => {
+              Haptics.selectionAsync();
+              router.push("/search");
+            }}
+          />
+        </View>
+
+        {/* HERO CAROUSEL */}
+        {!loading && latest.length > 0 && (
+          <HeroCarousel movies={latest.slice(0, 5)} />
+        )}
+
+        {/* LATEST MOVIES */}
+        <Section
+          title="Latest Movies"
+          onPress={() =>
+            router.push({
+              pathname: "/see-all",
+              params: {
+                title: "Latest Movies",
+                movies: JSON.stringify(latest),
+              },
+            })
+          }
+        />
+        {loading ? <SkeletonRow /> : <MovieList movies={latest} />}
+
+        {/* TRENDING MOVIES */}
+        <Section
+          title="Trending Movies"
+          onPress={() =>
+            router.push({
+              pathname: "/see-all",
+              params: {
+                title: "Trending Movies",
+                movies: JSON.stringify(popular),
+              },
+            })
+          }
+        />
+        {!loading && popular.length > 0 && (
+          <TrendingMovies movies={popular.slice(0, 10)} />
+        )}
+
+        {/* POPULAR NOW */}
+        <Section
+          title="Popular Now"
+          onPress={() =>
+            router.push({
+              pathname: "/see-all",
+              params: {
+                title: "Popular Movies",
+                movies: JSON.stringify(popular),
+              },
+            })
+          }
+        />
+        {loading ? <SkeletonRow /> : <MovieList movies={popular} />}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
+/* ───────── HELPERS ───────── */
+
+function Section({
+  title,
+  onPress,
+}: {
+  title: string;
+  onPress: () => void;
+}) {
+  return (
+    <View className="flex-row items-center justify-between px-5 mt-10 mb-4">
+      <Text className="text-white text-xl font-semibold">
+        {title}
+      </Text>
+      <Text
+        className="text-purple-400 text-sm"
+        onPress={onPress}
+      >
+        See all
+      </Text>
+    </View>
+  );
+}
+
+function SkeletonRow() {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: 20 }}
+    >
+      {[1, 2, 3, 4].map((i) => (
+        <View
+          key={i}
+          className="w-44 h-64 bg-neutral-800 rounded-2xl mr-4"
+        />
+      ))}
+    </ScrollView>
+  );
+}
